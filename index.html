@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 大事记</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c23b22'/%3E%3Ccircle cx='10' cy='10' r='3' fill='%23fff'/%3E%3Ccircle cx='10' cy='22' r='3' fill='%23fff'/%3E%3Crect x='16' y='8.5' width='10' height='3' rx='1.5' fill='%23fff'/%3E%3Crect x='16' y='20.5' width='10' height='3' rx='1.5' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  :root { --bg: #faf9f6; --ink: #1c1a17; --ink-2: #6b655b; --ink-3: #a29b8f; --line: #e6e1d7; --accent: #c23b22; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151412; --ink: #ebe7de; --ink-2: #a39c8f; --ink-3: #6e685d; --line: #2c2a25; --accent: #ff7a5c; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.7 "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 36px 20px 80px; }
+
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  h1 { margin: 0; font-size: 20px; font-weight: 700; }
+  #view { font: inherit; font-size: 14px; color: var(--ink-2); background: none; border: 0; padding: 0; cursor: pointer; }
+  #view:hover { color: var(--ink); }
+  #alert { margin-top: 10px; font-size: 13px; color: var(--accent); }
+  #alert:empty { display: none; }
+
+  h2 { margin: 38px 0 14px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 400; color: var(--ink-3); }
+  .item { margin: 0 0 18px; }
+  .item a { color: inherit; text-decoration: none; font-weight: 600; }
+  .item a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .item p { margin: 2px 0 0; font-size: 14.5px; color: var(--ink-2); }
+  .item .use { color: var(--accent); }
+  .item .note { color: var(--ink-3); }
+  /* 对我有用的：标题前一个小红点；其余的标题弱一档 */
+  .item.me a::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 9px; vertical-align: 2px; }
+  .item.rest a { font-weight: 400; }
+
+  .empty { padding: 60px 0; color: var(--ink-2); font-size: 15px; }
+  footer { margin-top: 48px; font-size: 12px; color: var(--ink-3); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>AI 大事记</h1>
+    <button id="view" type="button"></button>
+  </header>
+  <div id="alert"></div>
+  <main id="list"></main>
+  <footer id="foot"></footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  var DATA = window.AI_DAILY || { items: [], status: null };
+  var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  var showAll = false;
+  try { showAll = localStorage.getItem('ai-daily-all') === '1'; } catch (e) {}
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function renderItem(it) {
+    var node = el('div', 'item ' + (it.importance === 3 ? 'me' : it.importance === 2 ? 'big' : 'rest'));
+    var a = el('a', null, it.title);
+    if (/^https?:\/\//i.test(it.url || '')) { a.href = it.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    node.appendChild(a);
+    if (it.summary) node.appendChild(el('p', null, it.summary));
+    if (it.use) node.appendChild(el('p', 'use', it.use));
+    if (it.note) node.appendChild(el('p', 'note', '存疑：' + it.note));
+    return node;
+  }
+
+  function render() {
+    var root = document.getElementById('list');
+    var btn = document.getElementById('view');
+    root.textContent = '';
+    if (!DATA.items.length) {
+      btn.textContent = '';
+      root.appendChild(el('div', 'empty', '还没有数据。在项目目录运行 node scripts/daily.mjs'));
+      return;
+    }
+    var picked = DATA.items.filter(function (it) { return it.importance >= 2; });
+    var hidden = DATA.items.length - picked.length;
+    btn.textContent = showAll ? '只看精选' : hidden ? '全部 ' + DATA.items.length + ' 条' : '';
+    var list = showAll ? DATA.items : picked;
+
+    var lastDate = '';
+    list.forEach(function (it) {
+      if (it.date !== lastDate) {
+        lastDate = it.date;
+        var p = it.date.split('-').map(Number);
+        root.appendChild(el('h2', null, p[1] + '月' + p[2] + '日 ' + WEEK[new Date(p[0], p[1] - 1, p[2]).getDay()]));
+      }
+      root.appendChild(renderItem(it));
+    });
+  }
+
+  document.getElementById('view').addEventListener('click', function () {
+    showAll = !showAll;
+    try { localStorage.setItem('ai-daily-all', showAll ? '1' : '0'); } catch (e) {}
+    render();
+    window.scrollTo(0, 0);
+  });
+
+  // 平时不显示状态；只有出问题才提醒
+  var st = DATA.status;
+  var alertBox = document.getElementById('alert');
+  if (st && !st.ok) {
+    alertBox.textContent = '最近一次自动更新失败：' + st.message;
+  } else if (st && st.sources) {
+    var bad = st.sources.filter(function (s) { return !s.ok; }).map(function (s) { return s.name; });
+    if (bad.length) alertBox.textContent = '这次没抓到：' + bad.join('、');
+  }
+  if (st && st.ranAt) {
+    var d = new Date(st.ranAt);
+    if (!isNaN(d)) document.getElementById('foot').textContent = '更新于 ' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  render();
+})();
+</script>
+</body>
+</html>
